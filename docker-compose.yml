@@ -1,0 +1,65 @@
+services:
+
+  delayed-notifier:
+    container_name: delayed-notifier
+    hostname: delayed-notifier
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      DN_RABBIT_MQ_USER: ${DN_RABBIT_MQ_USER}
+      DN_RABBIT_MQ_PASSWORD: ${DN_RABBIT_MQ_PASSWORD}
+      DN_POSTGRES_USER: ${DN_POSTGRES_USER}
+      DN_POSTGRES_PASSWORD: ${DN_POSTGRES_PASSWORD}
+    networks:
+      - delayed-notifier-network
+    depends_on:
+      - rabbitmq
+      - postgres
+    ports:
+      - "8080:8080"
+
+  rabbitmq:
+    image: blankhang/rabbitmq
+    hostname: rabbitmq
+    container_name: rabbitmq
+    restart: always
+    healthcheck:
+      test: rabbitmq-diagnostics -q ping
+      interval: 5s
+      timeout: 15s
+      retries: 3
+    environment:
+      RABBITMQ_DEFAULT_USER: ${DN_RABBIT_MQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${DN_RABBIT_MQ_PASSWORD}
+      RABBITMQ_PLUGINS: rabbitmq_management,rabbitmq_prometheus,rabbitmq_delayed_message_exchange
+    networks:
+      - delayed-notifier-network
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+      - "15692:15692"
+
+  postgres:
+    image: postgres:16.2-alpine3.19
+    hostname: postgres
+    container_name: postgres
+    restart: always
+    networks:
+      - delayed-notifier-network
+    environment:
+      POSTGRES_USER: ${DN_POSTGRES_USER}
+      POSTGRES_PASSWORD: ${DN_POSTGRES_PASSWORD}
+      POSTGRES_DB: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-volume:/var/lib/postgresql/data/
+
+networks:
+  delayed-notifier-network:
+    name: delayed-notifier-network
+
+volumes:
+  postgres-volume:
